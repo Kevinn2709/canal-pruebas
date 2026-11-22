@@ -227,6 +227,13 @@ Firebase y los papeles quedan igual.
   que estás viendo. Si una actualización no cambia nada (por ejemplo, el paso
   de caché a servidor) la lista no se vuelve a dibujar. El cifrado, las reglas
   y las llaves no cambian.
+- **0.8.4 · La música sigue sonando**: en el iPhone, el audio de la página
+  (tono de mensajes y de llamadas) pausaba Spotify o Apple Music al entrar.
+  Ahora se pide en modo "ambient" (se mezcla con la música y respeta el
+  interruptor de silencio) y se duerme mientras no suena nada
+  (`src/lib/audioSession.ts`, `src/lib/sound.ts`). Las llamadas, grabar una
+  nota de voz y escuchar notas de voz o videos piden el audio completo
+  mientras duran, como antes, y al terminar se vuelve a mezclar.
 
 ## Llamadas
 
