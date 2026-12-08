@@ -350,7 +350,24 @@ export default function Page() {
 
   // Un fundador con la sesión recordada: el esqueleto del monitor mientras
   // se abre su sesión (en lugar de la landing).
-  if (user && !session && (restoring || !restoreTried) && hint) return <MonitorSkeleton />;
+  // Ya se puede usar: `root` o el triple toque piden la consola y esta se
+  // abre en cuanto la sesión esté lista; los dominios se consultan después.
+  if (user && !session && (restoring || !restoreTried) && hint) {
+    if (view === "consola") return <ChatListSkeleton />;
+    return (
+      <>
+        <MonitorDominios user={user} paused onRoot={enterConsole} onQuickEnter={quickEnter} />
+        <AccesoRapido
+          state={acceso}
+          busy={accesoBusy}
+          onClose={() => setAcceso(null)}
+          onEnroll={() => void enrollAndEnter()}
+          onRetry={() => void verifyAndEnter()}
+          onReset={resetAcceso}
+        />
+      </>
+    );
+  }
 
   // ---------- Landing: visitantes, miembros y admins ----------
   const widgetMode = !user ? "inactive" : !session ? "locked" : "own";

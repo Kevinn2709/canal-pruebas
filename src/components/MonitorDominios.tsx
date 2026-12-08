@@ -515,9 +515,12 @@ export function MonitorDominios({
   user,
   onRoot,
   onQuickEnter,
+  paused = false,
 }: {
   user: User;
   onRoot: () => void;
+  /** Mientras se abre la sesión no se consulta nada: primero el chat. */
+  paused?: boolean;
   /** Tres toques en "Latencia media": acceso rápido a la consola (con Face ID). */
   onQuickEnter?: () => void;
 }) {
@@ -603,6 +606,7 @@ export function MonitorDominios({
 
   // Cada minuto, solo con la pantalla a la vista.
   useEffect(() => {
+    if (paused) return;
     void check();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void check();
@@ -615,7 +619,7 @@ export function MonitorDominios({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [check]);
+  }, [check, paused]);
 
   // Tres toques seguidos en "Latencia media" = acceso rápido (con Face ID).
   const taps = useRef<number[]>([]);
