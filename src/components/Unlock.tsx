@@ -263,7 +263,7 @@ export function Unlock({
               Tu frase anterior no se puede recuperar (nadie la conoce, ni siquiera Firebase). Si creas una nueva:
             </p>
             <ul className="list-disc space-y-1 pl-5 text-sm text-neutral-400">
-              <li>Un fundador tendrá que volver a aprobarte desde Configuración → Miembros.</li>
+              <li>Si ya habías sido aprobado antes, recuperas el acceso solo en cuanto un fundador abra la web (no tiene que aprobarte).</li>
               <li>En cuanto alguien de cada chat abra la web, recuperarás ese chat con todo su historial.</li>
               {founder && legacyMeta && (
                 <li>Con la frase compartida de antes recuperas al momento las conversaciones de antes.</li>

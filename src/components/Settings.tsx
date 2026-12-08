@@ -314,6 +314,17 @@ function Members({ session, ws }: { session: Session; ws: Workspace }) {
 
   return (
     <>
+      {ws.renewed.length > 0 && (
+        <div className="space-y-1 rounded-lg border border-sky-500/30 bg-sky-500/5 p-3">
+          <p className="text-sm text-sky-300">Acceso renovado</p>
+          {ws.renewed.map((r) => (
+            <p key={`${r.uid}${r.at}`} className="text-xs text-neutral-300">
+              {r.name} creó una frase nueva y recuperó el acceso solo. Código nuevo:{" "}
+              <span className="font-mono">{r.code}</span>. Si no fue ella o él, avisa y cambia su contraseña.
+            </p>
+          ))}
+        </div>
+      )}
       {ws.pending.length > 0 && (
         <div className="space-y-2">
           <p className="text-sm text-amber-300">Esperando aprobación</p>

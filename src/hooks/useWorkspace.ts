@@ -57,7 +57,7 @@ import {
 import { decryptTask, type Task } from "@/lib/tasks";
 import { loadSettings, onSettingsChange, setMuted } from "@/lib/push";
 import { decryptAliases, saveAliases } from "@/lib/prefs";
-import type { Session } from "@/lib/session";
+import { approveMember, type Session } from "@/lib/session";
 import { useRtdbMembership, useRtdbMirrorSync, useRtdbPresence } from "./useRealtime";
 
 type Raw = { id: string; data: DocumentData };
@@ -158,6 +158,14 @@ export interface ReadMark {
   last: string; // id del último mensaje que vio ("" si no se sabe)
 }
 
+/** Una cuenta que ya había sido aprobada y volvió a entrar con una frase nueva. */
+export interface Renewal {
+  uid: string;
+  name: string;
+  code: string;
+  at: number;
+}
+
 export interface Workspace {
   error: string | null;
   loading: boolean;
@@ -167,6 +175,7 @@ export interface Workspace {
   me: Profile | null;
   founders: string[]; // miembros de las conversaciones de antes
   pending: Profile[]; // cuentas nuevas esperando aprobación
+  renewed: Renewal[]; // quienes ya tenían acceso y crearon frase nueva: aprobados solos (solo fundadores)
   chats: ChatInfo[];
   pinned: string[];
   muted: Set<string>;
@@ -1067,6 +1076,33 @@ export function useWorkspace(session: Session): Workspace {
     });
   }, [profiles, wrapInfo, uid, admin]);
 
+  // Quien ya fue aprobado una vez y olvidó su frase recibe el acceso de nuevo
+  // sin que un fundador tenga que tocar nada: en cuanto un fundador con la
+  // llave del espacio abre la web, se le vuelve a dar. La primera aprobación de
+  // una cuenta (sin aprobación anterior) sigue siendo manual.
+  const lastNames = useRef(new Map<string, string>());
+  const autoTried = useRef(new Set<string>());
+  const [renewed, setRenewed] = useState<Renewal[]>([]);
+  useEffect(() => {
+    for (const p of profiles.values()) if (p.valid && p.name) lastNames.current.set(p.uid, p.name);
+  }, [profiles]);
+  useEffect(() => {
+    if (!admin || !session.wsRaw) return;
+    for (const p of pending) {
+      if (!wrapInfo.has(p.uid)) continue; // nunca aprobada: aprobación manual
+      const key = `${p.uid}:${p.fp}`;
+      if (autoTried.current.has(key)) continue;
+      autoTried.current.add(key);
+      approveMember(getFirebase().db, session, p)
+        .then(() =>
+          setRenewed((r) =>
+            [{ uid: p.uid, name: lastNames.current.get(p.uid) ?? "Miembro", code: p.code, at: Date.now() }, ...r].slice(0, 10)
+          )
+        )
+        .catch(() => autoTried.current.delete(key));
+    }
+  }, [pending, wrapInfo, admin, session]);
+
   const mutedSet = useMemo(() => new Set(muted), [muted]);
 
   return {
@@ -1078,6 +1114,7 @@ export function useWorkspace(session: Session): Workspace {
     me: profiles.get(uid) ?? null,
     founders,
     pending,
+    renewed,
     chats,
     pinned,
     muted: mutedSet,
