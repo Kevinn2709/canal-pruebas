@@ -16,7 +16,15 @@
  */
 
 import { deleteApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, signOut, type Auth } from "firebase/auth";
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  signOut,
+  type Auth,
+} from "firebase/auth";
 import { getFirestore, initializeFirestore, type Firestore } from "firebase/firestore";
 import { getDatabase, goOffline, goOnline, onValue, ref, type Database } from "firebase/database";
 import { firebaseConfig } from "./firebase-config";
@@ -61,10 +69,29 @@ function firestoreFor(app: FirebaseApp): Firestore {
   }
 }
 
+/**
+ * Auth sin el "resolvedor de ventanas emergentes". `getAuth` lo incluye y, al
+ * restaurar la sesión, el SDK espera a revisar si hay un inicio de sesión por
+ * redirección pendiente: carga un iframe de Google que en iPhone puede tardar
+ * ~10 s. Aquí solo se entra con correo y contraseña, así que no hace falta.
+ * Mismo almacenamiento que `getAuth` (IndexedDB, luego localStorage), por lo
+ * que las sesiones guardadas siguen valiendo.
+ */
+function authFor(app: FirebaseApp): Auth {
+  try {
+    return initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+    });
+  } catch {
+    // Ya estaba inicializado.
+    return getAuth(app);
+  }
+}
+
 export function getFirebase(): FirebaseServices {
   if (!services) {
     const app = appFor(isLinkedScope() ? LINKED_APP_NAME : null);
-    services = { app, auth: getAuth(app), db: firestoreFor(app) };
+    services = { app, auth: authFor(app), db: firestoreFor(app) };
   }
   return services;
 }
@@ -121,7 +148,7 @@ export async function signOutLinkedAccount(): Promise<void> {
   if (!isConfigured() || isLinkedScope()) return;
   const app = appFor(LINKED_APP_NAME);
   try {
-    const auth = getAuth(app);
+    const auth = authFor(app);
     await auth.authStateReady();
     if (auth.currentUser) await signOut(auth);
   } catch {
