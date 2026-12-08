@@ -25,7 +25,9 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type Query,
   type QueryDocumentSnapshot,
+  type QuerySnapshot,
   type DocumentData,
   type DocumentReference,
   type Firestore,
@@ -193,11 +195,10 @@ export async function pruneChat(db: Firestore, chat: ChatRef, key: CryptoKey, ke
   let deleted = 0;
   let last: QueryDocumentSnapshot | null = null;
   for (let page = 0; page < PRUNE_PAGES; page++) {
-    const snap = await getDocs(
-      last
-        ? query(coll, orderBy("createdAt", "asc"), startAfter(last), endBefore(cutoff), limit(BATCH))
-        : query(coll, orderBy("createdAt", "asc"), endBefore(cutoff), limit(BATCH))
-    );
+    const pageQuery: Query = last
+      ? query(coll, orderBy("createdAt", "asc"), startAfter(last), endBefore(cutoff), limit(BATCH))
+      : query(coll, orderBy("createdAt", "asc"), endBefore(cutoff), limit(BATCH));
+    const snap: QuerySnapshot = await getDocs(pageQuery);
     if (snap.empty) break;
     last = snap.docs[snap.docs.length - 1];
 
