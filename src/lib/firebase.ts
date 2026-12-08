@@ -17,7 +17,7 @@
 
 import { deleteApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { getAuth, signOut, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import { getFirestore, initializeFirestore, type Firestore } from "firebase/firestore";
 import { getDatabase, goOffline, goOnline, onValue, ref, type Database } from "firebase/database";
 import { firebaseConfig } from "./firebase-config";
 import { LINKED_APP_NAME, isLinkedScope } from "./scope";
@@ -45,10 +45,26 @@ function appFor(name: string | null): FirebaseApp {
   return name ? initializeApp(firebaseConfig, name) : initializeApp(firebaseConfig);
 }
 
+/**
+ * Firestore con detección automática de conexión: si el canal normal
+ * (streaming) no conecta —redes o filtros que lo frenan, o el teléfono recién
+ * despierto—, el SDK pasa solo a "long polling" en lugar de esperar y fallar
+ * (hasta ~10 s en la primera lectura). Solo cambia cómo se conecta; las
+ * lecturas, escrituras y reglas son las mismas.
+ */
+function firestoreFor(app: FirebaseApp): Firestore {
+  try {
+    return initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+  } catch {
+    // Ya estaba inicializado (por ejemplo, recarga en caliente).
+    return getFirestore(app);
+  }
+}
+
 export function getFirebase(): FirebaseServices {
   if (!services) {
     const app = appFor(isLinkedScope() ? LINKED_APP_NAME : null);
-    services = { app, auth: getAuth(app), db: getFirestore(app) };
+    services = { app, auth: getAuth(app), db: firestoreFor(app) };
   }
   return services;
 }

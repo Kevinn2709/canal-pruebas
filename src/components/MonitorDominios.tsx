@@ -511,7 +511,16 @@ export function MonitorSkeleton() {
 // Monitor
 // ---------------------------------------------------------------------------
 
-export function MonitorDominios({ user, onRoot }: { user: User; onRoot: () => void }) {
+export function MonitorDominios({
+  user,
+  onRoot,
+  onQuickEnter,
+}: {
+  user: User;
+  onRoot: () => void;
+  /** Tres toques en "Latencia media": acceso rápido a la consola (con Face ID). */
+  onQuickEnter?: () => void;
+}) {
   const [data, setData] = useState<MonitorData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -607,6 +616,18 @@ export function MonitorDominios({ user, onRoot }: { user: User; onRoot: () => vo
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [check]);
+
+  // Tres toques seguidos en "Latencia media" = acceso rápido (con Face ID).
+  const taps = useRef<number[]>([]);
+  const onLatencyTap = () => {
+    if (!onQuickEnter) return;
+    const t = Date.now();
+    taps.current = [...taps.current.filter((x) => t - x < 900), t];
+    if (taps.current.length >= 3) {
+      taps.current = [];
+      onQuickEnter();
+    }
+  };
 
   const onFilterText = (value: string) => {
     if (value === "root") {
@@ -745,6 +766,7 @@ export function MonitorDominios({ user, onRoot }: { user: User; onRoot: () => vo
             title: "Latencia media",
             value: avgLatency !== null ? `${avgLatency} ms` : "—",
             sub: data?.region ? `Medida desde ${data.region}` : "Desde Vercel",
+            tap: onLatencyTap,
           },
           {
             icon: <LockShield className="h-5 w-5" />,
@@ -761,7 +783,13 @@ export function MonitorDominios({ user, onRoot }: { user: User; onRoot: () => vo
             sub: `${Object.values(samples)[0]?.length ?? 0} revisiones en este equipo`,
           },
         ].map((m) => (
-          <div key={m.title} className="w-[44%] min-w-[9.5rem] shrink-0 snap-start rounded-[22px] bg-neutral-900 p-4 sm:w-auto">
+          <div
+            key={m.title}
+            onClick={"tap" in m ? m.tap : undefined}
+            className={`w-[44%] min-w-[9.5rem] shrink-0 snap-start rounded-[22px] bg-neutral-900 p-4 sm:w-auto ${
+              "tap" in m ? "cursor-pointer touch-manipulation select-none" : ""
+            }`}
+          >
             <div className={`flex items-center gap-2 ${m.tint}`}>
               {m.icon}
               <span className="truncate text-[13px] font-semibold text-neutral-300">{m.title}</span>
