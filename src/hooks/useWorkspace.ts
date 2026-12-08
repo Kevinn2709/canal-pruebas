@@ -264,6 +264,7 @@ export function useWorkspace(session: Session): Workspace {
 
   // ---------- Aprobaciones entregadas (wraps/, solo fundadores) ----------
   const [wrapInfo, setWrapInfo] = useState<Map<string, { fp: string; spub: boolean }>>(new Map());
+  const [wrapsReady, setWrapsReady] = useState(false);
   useEffect(() => {
     if (!admin) return;
     const { db } = getFirebase();
@@ -276,6 +277,7 @@ export function useWorkspace(session: Session): Workspace {
           if (typeof data.fp === "string") m.set(d.id, { fp: data.fp, spub: typeof data.spub === "string" });
         }
         setWrapInfo(m);
+        setWrapsReady(true);
       },
       () => undefined
     );
@@ -1087,7 +1089,17 @@ export function useWorkspace(session: Session): Workspace {
     for (const p of profiles.values()) if (p.valid && p.name) lastNames.current.set(p.uid, p.name);
   }, [profiles]);
   useEffect(() => {
-    if (!admin || !session.wsRaw) return;
+    if (!admin || !session.wsRaw || !wrapsReady) return;
+    // Deja constancia de que cada miembro ya aprobado fue aprobado (una
+    // aprobación para quien ya tiene la llave no cambia nada): así, si algún
+    // día olvida su frase, se le reconoce y recupera el acceso solo.
+    for (const p of profiles.values()) {
+      if (!p.valid || p.uid === uid || wrapInfo.has(p.uid)) continue;
+      const key = `seed:${p.uid}:${p.fp}`;
+      if (autoTried.current.has(key)) continue;
+      autoTried.current.add(key);
+      approveMember(getFirebase().db, session, p).catch(() => autoTried.current.delete(key));
+    }
     for (const p of pending) {
       if (!wrapInfo.has(p.uid)) continue; // nunca aprobada: aprobación manual
       const key = `${p.uid}:${p.fp}`;
@@ -1101,7 +1113,7 @@ export function useWorkspace(session: Session): Workspace {
         )
         .catch(() => autoTried.current.delete(key));
     }
-  }, [pending, wrapInfo, admin, session]);
+  }, [pending, profiles, wrapInfo, wrapsReady, admin, session, uid]);
 
   const mutedSet = useMemo(() => new Set(muted), [muted]);
 
